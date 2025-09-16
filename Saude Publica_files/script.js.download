@@ -1,0 +1,162 @@
+// ================= DADOS DOS HOSPITAIS ================= 
+const hospitais = [
+  {
+    nome: "Hospital das Clínicas / SP",
+    valor: 50850,
+    motivo: "Compra de Equipamentos",
+    status: "amarelo",
+    coords: [-25.4420, -49.2760],
+    link: "https://www.hc.fm.usp.br/"
+  },
+  {
+    nome: "Hospital de Câncer de Barretos / SP",
+    valor: 55000,
+    motivo: "Tratamento de Pacientes",
+    status: "amarelo",
+    coords: [-25.4300, -49.2800],
+    link: "https://www.hcancerbarretos.com.br/"
+  },
+  {
+    nome: "Hospital do Coração / SP",
+    valor: 120000000,
+    motivo: "Tratamento de Doenças Cardíacas",
+    status: "amarelo",
+    coords: [-25.4300, -49.2800],
+    link: "https://www.hcor.com.br/"
+  }
+];
+
+// ================= TABELA =================
+const tabela = document.getElementById("tabela-gastos");
+tabela.innerHTML = "";
+hospitais.forEach(hospital => {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td>${hospital.nome}</td>
+    <td>R$ ${hospital.valor.toLocaleString()}</td>
+    <td>${hospital.motivo}</td>
+    <td>${hospital.status}</td>
+    <td><a href="${hospital.link}" target="_blank">🔗 Acessar site</a></td>
+  `;
+  tabela.appendChild(tr);
+});
+
+// ================= NORMALIZAÇÃO PARA GRÁFICOS =================
+const maxValor = Math.max(...hospitais.map(h => h.valor));
+const valoresNormalizados = hospitais.map(h => Math.log10(h.valor + 1)); // log10 para reduzir diferença
+
+// Para tooltip mostrar valor real
+function formatRealLog(valorLog) {
+  const valorReal = Math.round(Math.pow(10, valorLog) - 1);
+  return 'R$ ' + valorReal.toLocaleString();
+}
+
+// ================= GRÁFICO PIZZA =================
+new Chart(document.getElementById("grafico1"), {
+  type: "pie",
+  data: {
+    labels: hospitais.map(h => h.nome),
+    datasets: [{
+      data: valoresNormalizados,
+      backgroundColor: ["#B3D9FF", "#ff69b4", "#FF6666"] // Hospital do Coração vermelho
+      
+    }]
+  },
+  options: {
+    plugins: {
+      tooltip: {
+        callbacks: {
+          label: function(context) {
+            return formatRealLog(context.raw);
+          }
+        }
+      }
+    }
+  }
+});
+
+// ================= GRÁFICO BARRAS =================
+new Chart(document.getElementById("grafico2"), {
+  type: "bar",
+  data: {
+    labels: hospitais.map(h => h.nome),
+    datasets: [{
+      label: "Gastos (R$)",
+      data: valoresNormalizados,
+      backgroundColor: ["#B3D9FF", "#ff69b4", "#FF6666"] // Hospital Universitário vermelho
+    }]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          callback: function(value) {
+            return formatRealLog(value);
+          }
+        }
+      }
+    },
+    plugins: {
+      tooltip: {
+        callbacks: {
+          label: function(context) {
+            return formatRealLog(context.raw);
+          }
+        }
+      }
+    }
+  }
+});
+
+// ================= MAPA COM CIDADES E HOSPITAIS =================
+const map = L.map('map').setView([-14.235, -51.9253], 4);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+// CIDADES ORIGINAIS
+const pontos = [
+  { nome: "Curitiba", coords: [-25.4284, -49.2733], status: "Rosa" },
+  { nome: "São Paulo", coords: [-23.5505, -46.6333], status: "Azul bebê" },
+  { nome: "Brasília", coords: [-15.8267, -47.9218], status: "Vermelho claro" },
+  { nome: "Salvador", coords: [-12.9714, -38.5014], status: "Azul bebê" },
+  { nome: "Campo Grande (MS)", coords: [-20.4697, -54.6201], status: "Rosa" },
+  { nome: "Palmas", coords: [-10.1675, -48.3277], status: "Azul bebê" },
+  { nome: "Cuiabá", coords: [-15.6010, -56.0974], status: "Vermelho claro" },
+  { nome: "Teresina (PI)", coords: [-5.0892, -42.8019], status: "Azul bebê" },
+  { nome: "Londrina", coords: [-23.3045, -51.1696], status: "Rosa" },
+  { nome: "Florianópolis", coords: [-27.5954, -48.5480], status: "Vermelho claro" },
+  { nome: "Caxias do Sul", coords: [-29.1678, -51.1794], status: "Azul bebê" }
+];
+
+function corMarcador(status) {
+  return status === "Rosa" ? "#ff69b4" : status === "Azul bebê" ? "#B3D9FF" : "#FF6666";
+}
+
+// Marcadores das cidades
+pontos.forEach(p => {
+  L.circleMarker(p.coords, {
+    radius: 12,
+    fillColor: corMarcador(p.status),
+    color: "#000",
+    weight: 1,
+    opacity: 1,
+    fillOpacity: 0.8
+  }).addTo(map).bindPopup(p.nome);
+});
+
+// Marcadores dos hospitais
+hospitais.forEach(hospital => {
+  const icone = L.divIcon({
+    className: "custom-marker",
+    html: `<div style="width:15px;height:15px;border-radius:50%;background-color:${hospital.nome.includes("Universitário") ? "#ff0000" : corMarcador(hospital.status)};border:2px solid #000;"></div>`,
+    iconSize: [15, 15],
+    iconAnchor: [7, 7]
+  });
+
+  L.marker(hospital.coords, { icon: icone })
+    .addTo(map)
+    .bindPopup(`<b>${hospital.nome}</b><br>Gasto: R$ ${hospital.valor.toLocaleString()}<br>${hospital.motivo}`);
+});
